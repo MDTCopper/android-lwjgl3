@@ -184,7 +184,7 @@ abi_extra_defines() {
     esac
 }
 
-# Human readable description used in BUILD-INFO.txt / release notes.
+# Human readable description used in BUILD-INFO-<abi>.txt / release notes.
 abi_description() {
     case "$1" in
         arm64-v8a)   echo "ARM 64-bit (aarch64), android-${ANDROID_API}" ;;

@@ -22,10 +22,10 @@ Contents of each archive:
 ```text
 linux/<arch>/org/lwjgl/liblwjgl.so
 linux/<arch>/org/lwjgl/opengles/liblwjgl_opengles.so
-BUILD-INFO.txt          # full provenance of this archive
-README.txt
 ```
 
+> The archives carry the native payload and **nothing else** — no checksum, no readme, no build information — so extracting all three into one tree (which is what a consumer shipping every ABI does) cannot make one ABI's files replace another's.
+>
 > The directory names use **LWJGL's own architecture tokens** (`arm64`, `arm32`, `x64`). This is the layout LWJGL's native loader expects (the official `natives-linux.jar` uses `linux/x64/...`), so it is not interchangeable with Android ABI names such as `arm64-v8a` or `x86_64`.
 
 Two properties worth knowing about the artifacts:
@@ -44,7 +44,7 @@ https://github.com/MDTCopper/android-lwjgl3/releases/download/3.4.1/lwjgl-3.4.1-
 https://github.com/MDTCopper/android-lwjgl3/releases/download/3.4.1/SHA256SUMS.txt
 ```
 
-The release notes list every component version and revision, and embed the full `BUILD-INFO.txt` of each ABI.
+The release notes list every component version and revision, and embed the full build information of each ABI (`BUILD-INFO-<abi>.txt` is a build-directory artefact and is rendered into the notes rather than published). `SHA256SUMS.txt` is the only text file attached to a release; it is one merged list covering all three archives.
 
 ## Building
 
@@ -169,8 +169,8 @@ LWJGL reaches them through `Configuration.EGL_LIBRARY_NAME` and `Configuration.O
 
 ```text
 scripts/common.sh            pinned versions, ABI table, NDK discovery, symbol pins
-scripts/build.sh             fetch + verify sources -> build libffi -> compile -> link -> BUILD-INFO.txt
-scripts/package.sh           package one ABI into a stable-named zip plus .sha256
+scripts/build.sh             fetch + verify sources -> build libffi -> compile -> link -> BUILD-INFO-<abi>.txt
+scripts/package.sh           package one ABI into a stable-named zip (natives only)
 .github/workflows/build.yml  CI: per-ABI matrix build, then checksum and release
 NOTICE.md                    third-party components, revisions and licenses
 ```

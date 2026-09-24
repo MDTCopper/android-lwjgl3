@@ -3,10 +3,19 @@
 # Package the staged natives of one ABI into a release archive.
 #
 #   <outdir>/lwjgl-<lwjgl version>-android-<abi>.zip
-#   <outdir>/lwjgl-<lwjgl version>-android-<abi>.zip.sha256
 #
 # The file name is stable on purpose: it contains no build counter, so the
 # download URL can be hard-coded by consumers.
+#
+# The archive carries the native payload and nothing else:
+#     linux/<lwjgl_arch>/org/lwjgl/liblwjgl.so
+#     linux/<lwjgl_arch>/org/lwjgl/opengles/liblwjgl_opengles.so
+#
+# No checksum and no build information are bundled. The release publishes a
+# single merged SHA256SUMS.txt covering every archive, and the per-ABI
+# provenance is rendered into the release notes; consumers extract all three
+# archives into one tree, where only files that differ per ABI - which is what
+# linux/<lwjgl_arch>/ already is - survive.
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
@@ -66,36 +75,15 @@ trap 'rm -rf "$PKG_ROOT"' EXIT
 # Only this ABI's tree is copied, so a shared --indir used for several ABIs is safe.
 mkdir -p "$PKG_ROOT/linux"
 cp -r "$STAGE_DIR" "$PKG_ROOT/linux/$LWJGL_ARCH"
-if [[ -f "$INDIR/BUILD-INFO.txt" ]]; then
-    cp "$INDIR/BUILD-INFO.txt" "$PKG_ROOT/BUILD-INFO.txt"
-fi
-
-cat >"$PKG_ROOT/README.txt" <<EOF
-LWJGL $LWJGL_VERSION natives for Android - $ABI
-============================================
-
-Drop-in replacement for the LWJGL "$LWJGL_ARCH" native resource tree.
-
-Layout:
-    linux/$LWJGL_ARCH/org/lwjgl/liblwjgl.so
-    linux/$LWJGL_ARCH/org/lwjgl/opengles/liblwjgl_opengles.so
-
-Target: Android API $ANDROID_API (minSdk 30), NDK $NDK_VERSION
-Built with: LWJGL $LWJGL_COMMIT, libffi $LIBFFI_VERSION ($LIBFFI_COMMIT)
-
-The debug information is retained; the libraries are not stripped.
-
-ANGLE (libEGL_angle.so / libGLESv2_angle.so / libGLESv1_CM_angle.so) is NOT
-included - those are Android platform prebuilts and must be supplied
-separately under linux/$LWJGL_ARCH/.
-EOF
 
 rm -f "$ARCHIVE"
 ( cd "$PKG_ROOT" && zip -r -X -q "$ARCHIVE" . )
 
+# Reported for the build log only: the published checksum is the merged
+# SHA256SUMS.txt the release job computes over all archives at once.
 HASH="$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$ARCHIVE" | cut -d' ' -f1; else shasum -a 256 "$ARCHIVE" | cut -d' ' -f1; fi)"
-printf '%s  %s\n' "$HASH" "$ARCHIVE_NAME" >"$ARCHIVE.sha256"
 
 info "packaged $ARCHIVE_NAME"
-info "  size   : $(du -h "$ARCHIVE" | cut -f1)"
-info "  sha256 : $HASH"
+info "  contents: linux/$LWJGL_ARCH/org/lwjgl/ (natives only)"
+info "  size    : $(du -h "$ARCHIVE" | cut -f1)"
+info "  sha256  : $HASH"

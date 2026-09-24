@@ -90,7 +90,10 @@ jobs:
         run: ./scripts/package.sh --abi "${{ matrix.abi }}" --indir dist --outdir release
 
       - name: Collect build information
-        run: cp dist/BUILD-INFO.txt "release/BUILD-INFO-${{ matrix.abi }}.txt"
+        # build.sh already names it after the ABI; it is copied next to the
+        # archive only so that upload-artifact picks it up and the release job
+        # can embed it in the release notes.
+        run: cp "dist/BUILD-INFO-${{ matrix.abi }}.txt" release/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
@@ -121,6 +124,10 @@ jobs:
       - name: Prepare release assets
         run: |
           set -euo pipefail
+          # The release carries the archives plus exactly one text file: the
+          # merged checksum list. Per-ABI checksums and build information are
+          # deliberately not published - the build information is rendered into
+          # the release notes instead, and the archives hold natives only.
           mkdir -p release
           cp artifacts/*.zip release/
           cd release
@@ -155,9 +162,9 @@ jobs:
               echo "| ${abi} | \`lwjgl-${LWJGL_VERSION}-android-${abi}.zip\` | \`linux/$(abi_lwjgl_arch "$abi")/org/lwjgl/\` |"
             done
             echo
-            echo "Each archive contains the \`linux/<arch>/org/lwjgl/\` resource tree and can be extracted as-is into a Java project's resources."
+            echo "Each archive contains the \`linux/<arch>/org/lwjgl/\` resource tree and can be extracted as-is into a Java project's resources. The archives carry no other files; their provenance is the section below."
             echo
-            echo "Verify with \`SHA256SUMS.txt\` (attached)."
+            echo "Verify with \`SHA256SUMS.txt\` (attached, one merged file covering every archive)."
             echo
             echo "## Build configuration"
             echo
@@ -172,9 +179,11 @@ jobs:
             echo
             echo "<details><summary>Per-ABI build information</summary>"
             echo
-            for f in artifacts/BUILD-INFO-*.txt; do
+            for abi in "${ALL_ABIS[@]}"; do
+              echo "### \`${abi}\`"
+              echo
               echo '```text'
-              cat "$f"
+              cat "artifacts/BUILD-INFO-${abi}.txt"
               echo '```'
               echo
             done

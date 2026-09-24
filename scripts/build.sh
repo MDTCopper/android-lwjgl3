@@ -5,7 +5,12 @@
 # Produces, inside <outdir>:
 #     linux/<lwjgl_arch>/org/lwjgl/liblwjgl.so
 #     linux/<lwjgl_arch>/org/lwjgl/opengles/liblwjgl_opengles.so
-#     BUILD-INFO.txt
+#     BUILD-INFO-<abi>.txt
+#
+# The build information carries its ABI in the file name because one <outdir> is
+# routinely reused for several ABIs: a plain BUILD-INFO.txt would leave only the
+# last-built ABI's provenance behind, and this file is what the release notes are
+# rendered from, so every ABI would then be documented as the same build.
 #
 # The layout mirrors LWJGL's own natives-jar layout, so the result is a drop-in
 # replacement for the `linux/<arch>` native resource tree of a Java project.
@@ -537,7 +542,7 @@ prebuilts and have to be supplied separately.
 EOF
 }
 
-write_build_info "$OUTDIR/BUILD-INFO.txt"
+write_build_info "$OUTDIR/BUILD-INFO-$ABI.txt"
 
 info "done: $CORE_SO"
 info "done: $GLES_SO"
