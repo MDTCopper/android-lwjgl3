@@ -210,7 +210,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --latest --title "$TITLE" --notes-file release-notes.md
           else
-            gh release create "$TAG" --latest --target "$GITHUB_REF_NAME" \
+            gh release create "$TAG" --latest \
               --title "$TITLE" --notes-file release-notes.md
           fi
 
