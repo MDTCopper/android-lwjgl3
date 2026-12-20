@@ -30,7 +30,7 @@ linux/<arch>/org/lwjgl/opengles/liblwjgl_opengles.so
 
 Two properties worth knowing about the artifacts:
 
-- They are **not stripped** and no linker version script is applied, so the full DWARF debug information and every symbol are retained.
+- They are stripped with `llvm-strip --strip-unneeded` (removing DWARF debug info and local symbols) with no linker version script applied, so all dynamic/JNI symbols stay exported.
 - They carry no `META-INF/**/*.so.sha1` sidecars, unlike LWJGL's own natives jars, so LWJGL's native library hash verification has to be disabled by the consumer.
 
 ## Download
@@ -89,7 +89,7 @@ Other options:
 | NDK | **29.0.14206865** (clang 21 / LLD 21) |
 | ABIs | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
 | LWJGL modules | `lwjgl` (core, includes EGL bindings), `lwjgl-opengles` |
-| Optimisation | `-O3`; DWARF debug info retained, **not stripped** |
+| Optimisation | `-O3`; stripped with `llvm-strip --strip-unneeded` |
 | Linking | no version script; all symbols exported |
 | Runtime dependencies | bionic `libc`, `libdl`, `libm` only |
 
@@ -99,7 +99,7 @@ Compile flags, mirroring LWJGL's `config/linux/build.xml`:
 -c -std=gnu11 -O3 -fPIC -pthread -DNDEBUG
 -DLWJGL_LINUX -DLWJGL_<arch>
 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64
--Wall -Wextra -g
+-Wall -Wextra
 ```
 
 `jni.h` is taken from the NDK sysroot, so no JDK include directory is needed.
@@ -113,7 +113,7 @@ Compile flags, mirroring LWJGL's `config/linux/build.xml`:
 | 1 | `libffi.a` is built here from libffi 3.5.0 source with the NDK | Upstream downloads a **glibc** prebuilt from `build.lwjgl.org`, which cannot be used on Android |
 | 2 | `miniz.c` is compiled into `liblwjgl.so` | Upstream's Ant `core` target does not list it among its sources |
 | 3 | `linux/UIO.c`, `linux/liburing_LibIOURing.c` and `linux/liburing_LibURing.c` are excluded | io_uring / UIO are kernel-only interfaces that Android applications cannot use |
-| 4 | No `version.script`, and the output is not stripped | Keeps every symbol exported and the DWARF intact for crash symbolication |
+| 4 | No `version.script` | Keeps all dynamic/JNI symbols exported without maintaining an Android-specific export map; binaries are still stripped with `llvm-strip --strip-unneeded` |
 | 5 | `-flto=auto` is not used | `=auto` is a GCC-only spelling that clang does not accept |
 | 6 | `-llog` is not linked | It is a redundant dependency: `liblwjgl.so` contains no `__android_log_*` reference at all. LLD defaults to `--no-as-needed`, so an explicit `-llog` is retained even when unused — which is exactly why some existing builds show it |
 | 7 | minSdk is **30** | Project requirement (Android 11) |
@@ -169,7 +169,7 @@ LWJGL reaches them through `Configuration.EGL_LIBRARY_NAME` and `Configuration.O
 
 ```text
 scripts/common.sh            pinned versions, ABI table, NDK discovery, symbol pins
-scripts/build.sh             fetch + verify sources -> build libffi -> compile -> link -> BUILD-INFO-<abi>.txt
+scripts/build.sh             fetch + verify sources -> build libffi -> compile -> link & strip -> BUILD-INFO-<abi>.txt
 scripts/package.sh           package one ABI into a stable-named zip (natives only)
 .github/workflows/build.yml  CI: per-ABI matrix build, then checksum and release
 NOTICE.md                    third-party components, revisions and licenses

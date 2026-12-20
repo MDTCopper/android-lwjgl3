@@ -172,7 +172,7 @@ jobs:
             echo "| --- | --- |"
             echo "| Compiler | Android NDK ${NDK_RELEASE} clang (LLVM) |"
             echo "| Optimization | \`-O3\` |"
-            echo "| Debug info | retained (DWARF), libraries are **not** stripped |"
+            echo "| Stripping | \`llvm-strip --strip-unneeded\` (DWARF and local symbols stripped) |"
             echo "| Linker version script | none - all symbols are exported |"
             echo "| Excluded sources | \`linux/UIO.c\`, \`linux/liburing/*\` (kernel-only) |"
             echo "| Runtime deps | \`libc\`, \`libdl\`, \`libm\` (bionic) only |"

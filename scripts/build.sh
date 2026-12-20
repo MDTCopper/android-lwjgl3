@@ -21,7 +21,7 @@
 #   * libffi.a is built for Android instead of using LWJGL's glibc prebuilt
 #   * miniz is compiled into liblwjgl.so as well
 #   * io_uring / UIO are excluded (kernel-only interfaces, unusable on Android)
-#   * no linker version script, no strip: DWARF and all symbols are kept
+#   * no linker version script; binaries are stripped with llvm-strip --strip-unneeded
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
@@ -179,6 +179,7 @@ EXTRA_DEFINES="$(abi_extra_defines "$ABI")"
 CC="$(tool "${NDK_TRIPLE}${ANDROID_API}-clang")"
 AR="$(tool llvm-ar)"
 RANLIB="$(tool llvm-ranlib)"
+STRIP="$(tool llvm-strip)"
 
 mkdir -p "$WORKDIR" "$OUTDIR"
 WORKDIR="$(cd "$WORKDIR" && pwd)"
@@ -396,9 +397,6 @@ BASE_CFLAGS=(
     -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -D_GNU_SOURCE
     -D_FILE_OFFSET_BITS=64
     -Wall -Wextra
-    # Debug information is deliberately retained (the binaries are not
-    # stripped) so native crashes can be symbolized.
-    -g
 )
 
 if [[ "$WERROR" == "1" ]]; then
@@ -441,10 +439,10 @@ GLES_OBJS=()
 for src in "${GLES_SRCS[@]}"; do GLES_OBJS+=("$(obj_path "$src")"); done
 
 # ---------------------------------------------------------------------------
-# 4. Link
+# 4. Link and strip
 #
-# No linker version script is applied and the output is not stripped, so all
-# symbols stay exported and the DWARF sections survive.
+# No linker version script is applied, so all dynamic/JNI symbols stay
+# exported. llvm-strip --strip-unneeded removes DWARF and local symbols.
 # ---------------------------------------------------------------------------
 
 CORE_SO="$STAGE_DIR/org/lwjgl/liblwjgl.so"
@@ -491,6 +489,9 @@ info "linking liblwjgl_opengles.so"
     -o "$GLES_SO" \
     "@$GLES_RSP"
 
+info "stripping liblwjgl.so and liblwjgl_opengles.so"
+"$STRIP" --strip-unneeded "$CORE_SO" "$GLES_SO"
+
 # ---------------------------------------------------------------------------
 # 5. Build metadata
 # ---------------------------------------------------------------------------
@@ -526,7 +527,7 @@ libffi tag/commit    : v$LIBFFI_VERSION @ $LIBFFI_COMMIT
 
 Compile flags        : ${CORE_CFLAGS[*]}
 Link flags           : ${LINK_COMMON[*]} -Wl,-soname,...
-Stripped             : no (DWARF debug info retained)
+Stripped             : yes (llvm-strip --strip-unneeded)
 Linker version script: none (all symbols exported)
 
 Produced files
